@@ -27,13 +27,14 @@ def pool(letter, dex, price, reserve, swaps=20, *, side="base"):
     }
 
 
-def report(pools):
+def report(pools, coin=None):
     return summarize(
         {
             "token": TOKEN,
             "provider": "public",
             "fetched_at": "2026-12-10T06:00:00+00:00",
             "response": {"data": pools},
+            "coin_response": coin,
         },
         Decimal("25000"),
         5,
@@ -50,13 +51,42 @@ class PriceEvidenceTest(unittest.TestCase):
             with self.subTest(provider=provider):
                 key = "fixture-credential"
                 with patch.dict("os.environ", {f"COINGECKO_{provider.upper()}_API_KEY": key}):
-                    with patch("price_evidence.urlopen", return_value=BytesIO(b'{"data":[]}')) as load:
+                    with patch("price_evidence.urlopen", side_effect=[
+                        BytesIO(b'{"data":[]}'), BytesIO(b'{"id":"sample-coin"}'),
+                    ]) as load:
                         snapshot = capture_pools(provider, TOKEN)
-                request = load.call_args.args[0]
-                self.assertEqual(request.host, host)
-                self.assertIn(key, request.unredirected_hdrs.values())
-                self.assertNotIn(key, request.full_url)
+                self.assertEqual(load.call_count, 2)
+                for call in load.call_args_list:
+                    request = call.args[0]
+                    self.assertEqual(request.host, host)
+                    self.assertIn(key, request.unredirected_hdrs.values())
+                    self.assertNotIn(key, request.full_url)
                 self.assertNotIn(key, json.dumps(snapshot))
+
+    def test_benchmark_requires_exact_mint_and_checks_freshness_against_capture_time(self):
+        pools = [
+            pool("B", "venue-a", "0.99", "300000"),
+            pool("C", "venue-b", "1.02", "250000"),
+            pool("D", "venue-c", "1.03", "31000"),
+        ]
+        coin = {
+            "id": "sample-coin",
+            "platforms": {"solana": TOKEN},
+            "market_data": {"current_price": {"usd": 1}, "last_updated": "2026-12-10T05:55:00Z"},
+        }
+        benchmark = report(pools, coin)["benchmark"]
+        self.assertEqual(Decimal(benchmark["difference_bps"]), 200)
+        self.assertFalse(benchmark["stale"])
+        self.assertEqual(benchmark["price_usd"], "1")
+        self.assertIsNone(report(pools[:2], coin)["benchmark"]["difference_bps"])
+
+        coin["market_data"]["last_updated"] = "2026-12-10T05:44:59Z"
+        benchmark = report(pools, coin)["benchmark"]
+        self.assertTrue(benchmark["stale"])
+        self.assertIsNone(benchmark["difference_bps"])
+
+        coin["platforms"]["solana"] = TOKEN.lower()
+        self.assertIsNone(report(pools, coin)["benchmark"])
 
     def test_selects_one_liquid_pool_per_venue_and_uses_the_matching_token_side(self):
         result = report([

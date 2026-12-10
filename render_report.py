@@ -102,6 +102,39 @@ def _time_label(value):
     return value
 
 
+def _time(value):
+    return f'<time datetime="{_safe_text(value)}">{_safe_text(_time_label(value))}</time>'
+
+
+def _benchmark_section(benchmark, source):
+    if not benchmark:
+        return ""
+    freshness = _time(benchmark["updated_at"])
+    difference = benchmark["difference_bps"]
+    if benchmark["stale"]:
+        freshness += ' <span class="stale">Stale</span>'
+        comparison = _display(None)
+    elif difference is None:
+        comparison = '<span class="missing">Solana reference unavailable</span>'
+    else:
+        comparison = _bps(difference, signed=True)
+    label, name, home, _ = PROVIDERS["CoinGecko API"]
+    credit = ""
+    if source != name:
+        credit = f'<p>{label} <a href="{home}">{name}</a></p>'
+
+    return f"""<section class="benchmark" aria-labelledby="benchmark-title">
+  <h2 id="benchmark-title">Global market benchmark</h2>
+  <dl class="benchmark-values">
+    <div><dt>CoinGecko price</dt><dd>{_format_price(benchmark["price_usd"])}</dd></div>
+    <div><dt>Solana reference vs. benchmark</dt><dd>{comparison}</dd></div>
+    <div><dt>Price updated</dt><dd>{freshness}</dd></div>
+  </dl>
+  <p>CoinGecko may include some of the same pools in its market price. Execution prices depend on order size and market conditions.</p>
+  {credit}
+</section>"""
+
+
 def _deviation_chart(pools):
     entries = []
     for pool in pools:
@@ -225,8 +258,16 @@ code { font: .78rem/1.5 var(--mono); overflow-wrap: anywhere; }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .stats div { border-inline-start: 1px solid #c7b9de; padding-inline-start: .75rem; }
 .stats dd { font-size: 1.15rem; font-weight: 630; overflow-wrap: anywhere; }
-.number, .chart-value, .stats dd, .price { font-variant-numeric: tabular-nums; }
-.chart, .criteria { background: var(--paper); border: 1px solid var(--line); border-top: 0; }
+.number, .chart-value, .stats dd, .price, .benchmark-values dd { font-variant-numeric: tabular-nums; }
+.benchmark, .chart, .criteria { background: var(--paper); border: 1px solid var(--line); border-top: 0; }
+.benchmark { padding: clamp(1.2rem, 4vw, 2.35rem) clamp(1.2rem, 4vw, 3rem); }
+.benchmark h2 { font-size: clamp(1.32rem, 2.3vw, 1.8rem); }
+.benchmark-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem 1.2rem; margin-top: .8rem; }
+.benchmark-values div { border-inline-start: 2px solid #b9abd2; padding-inline-start: .75rem; }
+.benchmark-values dt { color: var(--muted); font-size: .84rem; }
+.benchmark-values dd { font-weight: 650; overflow-wrap: anywhere; }
+.benchmark p { margin-top: .65rem; color: var(--muted); font-size: .9rem; max-width: 72ch; }
+.stale { color: #7b3d07; margin-inline-start: .35rem; }
 .chart { padding: clamp(1.2rem, 4vw, 3rem); }
 .chart p, .criteria p { color: var(--muted); margin-top: .5rem; max-width: 72ch; }
 .bars { margin: 0; padding: 0; list-style: none; }
@@ -286,6 +327,7 @@ footer summary { cursor: pointer; width: fit-content; }
 footer code { display: block; margin-block-start: .3rem; }
 @media (max-width: 44rem) {
   .header, .quote { grid-template-columns: minmax(0, 1fr); }
+  .benchmark-values { grid-template-columns: minmax(0, 1fr); }
   .chart-value { font-size: .78rem; }
 }
 @media (min-width: 55rem) {
@@ -317,11 +359,7 @@ def render_report(report: dict) -> str:
         heading = f"Price evidence<br>for {_safe_text(asset_symbol or asset_name)}"
         if asset_symbol and asset_name and asset_name != asset_symbol:
             subtitle = f'<p class="asset-name">{_safe_text(asset_name)}</p>'
-    timestamp = report["fetched_at"]
-    time = (
-        f'<time datetime="{_safe_text(timestamp)}">'
-        f'{_safe_text(_time_label(timestamp))}</time>'
-    )
+    time = _time(report["fetched_at"])
     source_label, source, source_home, hosts = PROVIDERS.get(
         report["source"], ("Data provided by", report["source"], "", set())
     )
@@ -348,7 +386,7 @@ def render_report(report: dict) -> str:
         chart = ""
     else:
         reference = (
-            '<dl class="metric"><dt>Reference price</dt>'
+            '<dl class="metric"><dt>Solana reference price</dt>'
             f'<dd class="price">{_format_price(summary["reference_usd"])}</dd></dl>'
             '<p>Median of the selected pools’ USD prices.</p>'
         )
@@ -400,7 +438,8 @@ def render_report(report: dict) -> str:
       <div><dt>Price range</dt><dd>{_bps(summary["range_bps"])}</dd></div>
     </dl>
   </section>
-  {chart}
+  {_benchmark_section(report.get("benchmark"), source)}
+{chart}
   <section class="criteria" aria-labelledby="criteria-title">
     <h2 id="criteria-title">Selection criteria</h2>
     <p>The report selects the qualifying pool with the highest reported USD reserve at each venue.</p>

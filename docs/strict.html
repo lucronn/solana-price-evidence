@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solana price evidence</title>
+  <style>
+:root {
+  color-scheme: light;
+  --canvas: #f5f3fb;
+  --paper: #ffffff;
+  --ink: #22203a;
+  --muted: #57566d;
+  --line: #dcd7e9;
+  --lower: #76509f;
+  --higher: #08766f;
+  --display: "Instrument Serif", Georgia, serif;
+  --body: Inter, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 1rem/1.6 var(--body);
+}
+main, footer {
+  width: min(100% - clamp(1.25rem, 8vw, 7rem), 76rem);
+  margin-inline: auto;
+}
+a { color: #57358a; text-decoration-thickness: .08em; text-underline-offset: .19em; }
+a:hover { text-decoration-thickness: .14em; }
+:focus-visible { outline: 3px solid #57358a; outline-offset: 4px; }
+.skip { position: absolute; inset: .75rem auto auto .75rem; transform: translateY(-160%); }
+.skip:focus { transform: none; background: var(--paper); padding: .5rem; }
+h1, h2, p, dl, dd { margin: 0; }
+h1, h2 { font-family: var(--display); font-weight: 400; }
+h1 { font-size: clamp(2.25rem, 6vw, 5.3rem); letter-spacing: -.055em; line-height: 1.03; }
+h2 { font-size: clamp(1.45rem, 3vw, 2.1rem); line-height: 1.15; letter-spacing: -.025em; }
+.header {
+  display: grid;
+  grid-template-columns: 1.4fr minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(1.35rem, 5vw, 4.5rem);
+  border-top: .3rem solid var(--lower);
+  padding: clamp(1.8rem, 7vw, 5.5rem) 0 clamp(1.4rem, 4vw, 3rem);
+}
+.header dt { color: var(--muted); font-size: .84rem; font-weight: 650; }
+.header dd + dt { margin-top: .4rem; }
+.header h1, .asset-name { overflow-wrap: anywhere; }
+.asset-name { color: var(--muted); margin-block-start: .45rem; }
+code { font: .78rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.quote {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: clamp(1rem, 4vw, 3rem);
+  align-items: center;
+  padding: clamp(1.2rem, 4vw, 3rem);
+  background: #eae3f6;
+  border-radius: .45rem .45rem 0 0;
+}
+.metric dt, .stats dt { color: #4c4562; font-size: .88rem; font-weight: 650; }
+.price { font: 400 clamp(1.9rem, 5vw, 4.3rem)/1.1 var(--display); overflow-wrap: anywhere; }
+.price-absent { font: 400 clamp(1.6rem, 4vw, 2.5rem)/1.15 var(--display); }
+.quote p { margin-top: .6rem; max-width: 56ch; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.stats div { border-inline-start: 1px solid #c7b9de; padding-inline-start: .75rem; }
+.stats dd { font-size: 1.15rem; font-weight: 630; overflow-wrap: anywhere; }
+.number, .chart-value, .stats dd, .price, .benchmark-values dd { font-variant-numeric: tabular-nums; }
+.benchmark, .chart, .criteria { background: var(--paper); border: 1px solid var(--line); border-top: 0; }
+.benchmark { padding: clamp(1.2rem, 4vw, 2.35rem) clamp(1.2rem, 4vw, 3rem); }
+.benchmark h2 { font-size: clamp(1.32rem, 2.3vw, 1.8rem); }
+.benchmark-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem 1.2rem; margin-top: .8rem; }
+.benchmark-values div { border-inline-start: 2px solid #b9abd2; padding-inline-start: .75rem; }
+.benchmark-values dt { color: var(--muted); font-size: .84rem; }
+.benchmark-values dd { font-weight: 650; overflow-wrap: anywhere; }
+.benchmark p { margin-top: .65rem; color: var(--muted); font-size: .9rem; max-width: 72ch; }
+.stale { color: #7b3d07; margin-inline-start: .35rem; }
+.chart { padding: clamp(1.2rem, 4vw, 3rem); }
+.chart p, .criteria p { color: var(--muted); margin-top: .5rem; max-width: 72ch; }
+.bars { margin: 0; padding: 0; list-style: none; }
+.bars li, .axis { display: grid; grid-template-columns: minmax(6ch, 1fr) minmax(0, 4fr) minmax(8ch, 1fr); }
+.bars li { border-block-end: 1px solid var(--line); align-items: center; min-height: 2.55rem; }
+.axis {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: .75rem;
+}
+.axis div { grid-column: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem; }
+.axis span { overflow-wrap: anywhere; }
+.axis span:nth-child(2) { text-align: center; }
+.axis span:last-child { text-align: right; }
+.chart-venue, .chart-value { font-size: .85rem; overflow-wrap: anywhere; }
+.chart-venue { padding-right: .35rem; }
+.chart-value { padding-left: .35rem; text-align: right; }
+.track {
+  display: block;
+  position: relative;
+  align-self: stretch;
+  background: linear-gradient(to right, transparent 50%, #8c849e 50%, #8c849e calc(50% + 1px), transparent calc(50% + 1px));
+}
+.bar, .zero { position: absolute; inset-block-start: calc(50% - .26rem); height: .52rem; }
+.bar { width: var(--width); }
+.lower { right: 50%; background: var(--lower); border-radius: .2rem 0 0 .2rem; }
+.higher { left: 50%; background: var(--higher); border-radius: 0 .2rem .2rem 0; }
+.zero { left: calc(50% - .25rem); width: .5rem; background: var(--ink); border-radius: 100%; }
+.criteria { padding: clamp(1.15rem, 4vw, 2rem) clamp(1.2rem, 4vw, 3rem); border-radius: 0 0 .45rem .45rem; }
+.criteria h2 { font-size: 1.28rem; }
+.criteria ul { margin: .65rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.3rem; list-style: none; font-size: .88rem; }
+.evidence { margin: clamp(2.3rem, 6vw, 4.25rem) 0 2rem; }
+.scroll-note { color: var(--muted); font-size: .86rem; margin: .5rem 0; }
+.table-scroll { overflow: auto; margin-top: .85rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); }
+table { width: 100%; min-width: 47rem; border-collapse: collapse; font-size: .875rem; }
+thead { background: #ede9f6; }
+th, td { padding: .75rem clamp(.55rem, 1.5vw, 1.25rem); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+tbody tr + tr { border-block-start: 1px solid var(--line); }
+tbody th { font-weight: 620; min-width: 10rem; }
+tbody code { color: var(--muted); display: block; margin-top: .2rem; font-size: .72rem; }
+th.number, td.number { text-align: right; }
+td.number { white-space: nowrap; }
+.selected { color: #005f58; font-weight: 650; }
+.reason, .missing { color: var(--muted); }
+.empty-table { padding: 1.25rem; }
+footer {
+  display: flex;
+  gap: .5rem 1.5rem;
+  flex-wrap: wrap;
+  padding: .95rem 0 2.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .86rem;
+}
+footer details { flex-basis: 100%; }
+footer summary { cursor: pointer; width: fit-content; }
+footer code { display: block; margin-block-start: .3rem; }
+@media (max-width: 44rem) {
+  .header, .quote { grid-template-columns: minmax(0, 1fr); }
+  .benchmark-values { grid-template-columns: minmax(0, 1fr); }
+  .chart-value { font-size: .78rem; }
+}
+@media (min-width: 55rem) {
+  .scroll-note { display: none; }
+}
+@media print {
+  body { background: white; }
+  main, footer { width: 100%; }
+  .header { padding-top: 1rem; }
+  .skip, .scroll-note { display: none; }
+  .table-scroll { overflow: visible; }
+  table { min-width: 0; }
+  tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#evidence-title">Skip to pool evidence</a>
+<main>
+  <header class="header">
+    <div><h1>Price evidence<br>for USDT</h1></div>
+    <dl>
+      <dt>Solana token mint</dt><dd><code>Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB</code></dd>
+      <dt>Collected</dt><dd><time datetime="2026-12-10T06:26:59+00:00">10 Dec 2026, 06:26:59 UTC</time></dd>
+      <dt>Source</dt><dd>Data provided by <a href="https://www.geckoterminal.com/">GeckoTerminal</a></dd>
+    </dl>
+  </header>
+  <p style="margin-block: 0 1.1rem"><a href="index.html">Show the default reserve minimum</a></p>
+  <section class="quote" aria-label="Price summary">
+    <div><p class="price-absent">Insufficient venues for a reference price</p><p>Found 1 distinct qualifying venues. The report requires 3.</p></div>
+    <dl class="stats">
+      <div><dt>Pools returned</dt><dd>20</dd></div>
+      <div><dt>Qualifying pools</dt><dd>3</dd></div>
+      <div><dt>Qualifying venues</dt><dd>1</dd></div>
+      <div><dt>Price range</dt><dd><span class="missing">Unavailable</span></dd></div>
+    </dl>
+  </section>
+  <section class="benchmark" aria-labelledby="benchmark-title">
+  <h2 id="benchmark-title">Global market benchmark</h2>
+  <dl class="benchmark-values">
+    <div><dt>CoinGecko price</dt><dd>$0.999692</dd></div>
+    <div><dt>Solana reference vs. benchmark</dt><dd><span class="missing">Solana reference unavailable</span></dd></div>
+    <div><dt>Price updated</dt><dd><time datetime="2026-12-10T06:25:44.000Z">10 Dec 2026, 06:25:44 UTC</time></dd></div>
+  </dl>
+  <p>CoinGecko may include some of the same pools in its market price. Execution prices depend on order size and market conditions.</p>
+  <p>Powered by <a href="https://www.coingecko.com/en/api/">CoinGecko API</a></p>
+</section>
+
+  <section class="criteria" aria-labelledby="criteria-title">
+    <h2 id="criteria-title">Selection criteria</h2>
+    <p>The report selects the qualifying pool with the highest reported USD reserve at each venue.</p>
+    <p>The sample uses the provider’s first page of up to 20 pools. Venue labels are DEX identifiers and can share an operator.</p>
+    <p>Displayed amounts are rounded. The JSON report retains the full precision.</p>
+    <ul>
+      <li>Reserve ≥ $15000000</li>
+      <li>Swaps in one hour ≥ 5</li>
+      <li>Distinct venues required ≥ 3</li>
+    </ul>
+  </section>
+  <section class="evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title" tabindex="-1">Pool evidence</h2>
+    <p class="scroll-note">Scroll across the table to see every column.</p>
+<div class="table-scroll" role="region" aria-label="Pool evidence table" tabindex="0">
+  <table aria-labelledby="evidence-title">
+    <thead><tr>
+      <th scope="col">Pool</th><th scope="col">Venue</th>
+      <th scope="col" class="number">Price (USD)</th>
+      <th scope="col" class="number">Reserve (USD)</th>
+      <th scope="col" class="number">Swaps (1h)</th>
+      <th scope="col" class="number">Deviation</th><th scope="col">Selection</th>
+    </tr></thead>
+    <tbody><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/2a22SAbsT9Scvzzb5fJ2DG8eQEaKtmknbrvJiaK8GzWr">YTK / USDT</a><code>2a22SAbsT9Scvzzb5fJ2DG8eQEaKtmknbrvJiaK8GzWr</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.99779</td>
+  <td class="number">$191,306,723.13</td>
+  <td class="number">18</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="selected">Selected</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/EQzJeFUPmb1nyYq5UzenTMTXkCwESvfV9sGMzWVwvxnH">BCH / USDT</a><code>EQzJeFUPmb1nyYq5UzenTMTXkCwESvfV9sGMzWVwvxnH</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.999967</td>
+  <td class="number">$929,353,241.61</td>
+  <td class="number">0</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below activity minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/DwqgAMW8pBuqfuP9pTqh9CgQFo4xkDhbsUMmJez2Y92E">DΟGE / USDT</a><code>DwqgAMW8pBuqfuP9pTqh9CgQFo4xkDhbsUMmJez2Y92E</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.99982</td>
+  <td class="number">$65,604,065.31</td>
+  <td class="number">0</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below activity minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/4jB6gtBFRH6hXwktStzeoa8WVSUPdZZy2GFoPX6Gn49u">ꓓΟGE / USDT</a><code>4jB6gtBFRH6hXwktStzeoa8WVSUPdZZy2GFoPX6Gn49u</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.997196</td>
+  <td class="number">$52,175,905.21</td>
+  <td class="number">12</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Another pool selected</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/TJUB4LVTubCpHhccmWZ44vWvchKYYt134mYrwGDgfoW">DOGE / USDT</a><code>TJUB4LVTubCpHhccmWZ44vWvchKYYt134mYrwGDgfoW</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.99716</td>
+  <td class="number">$43,859,001.60</td>
+  <td class="number">12</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Another pool selected</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/54Vp27uLaw4wNLo5n7r4fcC6zLamoQc28xBARjss4EUJ">ANTFUN / USDT</a><code>54Vp27uLaw4wNLo5n7r4fcC6zLamoQc28xBARjss4EUJ</code></th>
+  <td>meteora</td>
+  <td class="number">$0.998942</td>
+  <td class="number">$8,284,687.82</td>
+  <td class="number">88</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/FfEJYz4hLLFe4KyNyKYCjvfhMfbtpLH3CXpcPe8nhmfy">USDT / USDC</a><code>FfEJYz4hLLFe4KyNyKYCjvfhMfbtpLH3CXpcPe8nhmfy</code></th>
+  <td>jup-lend-amm</td>
+  <td class="number">$0.998523</td>
+  <td class="number">$3,069,618.98</td>
+  <td class="number">2</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/4sC7TFsmHodm4sfFFBcKXKbL1K2V5pav52zAiokufnQy">USDT / USDC</a><code>4sC7TFsmHodm4sfFFBcKXKbL1K2V5pav52zAiokufnQy</code></th>
+  <td>pancakeswap-v3-solana</td>
+  <td class="number">$1.00213</td>
+  <td class="number">$2,210,273.93</td>
+  <td class="number">5</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/BZtgQEyS6eXUXicYPHecYQ7PybqodXQMvkjUbP4R8mUU">USDC / USDT 0.01%</a><code>BZtgQEyS6eXUXicYPHecYQ7PybqodXQMvkjUbP4R8mUU</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$0.998048</td>
+  <td class="number">$1,694,422.87</td>
+  <td class="number">18</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/DVa7Qmb5ct9RCpaU7UTpSaf3GVMYz17vNVU67XpdCRut">RAY / USDT</a><code>DVa7Qmb5ct9RCpaU7UTpSaf3GVMYz17vNVU67XpdCRut</code></th>
+  <td>raydium</td>
+  <td class="number">$0.997469</td>
+  <td class="number">$1,316,889.46</td>
+  <td class="number">12</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/23XoPQqGw9WMsLoqTu8HMzJLD6RnXsufbKyWPLJywsCT">USDT / USDC</a><code>23XoPQqGw9WMsLoqTu8HMzJLD6RnXsufbKyWPLJywsCT</code></th>
+  <td>byreal</td>
+  <td class="number">$0.99805</td>
+  <td class="number">$1,085,473.73</td>
+  <td class="number">1993</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/7XawhbbxtsRcQA8KTkHT9f9nc6d69UwqCDh6U5EEbEmX">SOL / USDT</a><code>7XawhbbxtsRcQA8KTkHT9f9nc6d69UwqCDh6U5EEbEmX</code></th>
+  <td>raydium</td>
+  <td class="number">$0.997825</td>
+  <td class="number">$875,932.54</td>
+  <td class="number">136</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/4fuUiYxTQ6QCrdSq9ouBYcTM7bqSwYTSyLueGZLTy4T4">USDC / USDT</a><code>4fuUiYxTQ6QCrdSq9ouBYcTM7bqSwYTSyLueGZLTy4T4</code></th>
+  <td>orca</td>
+  <td class="number">$1.004514</td>
+  <td class="number">$599,802.70</td>
+  <td class="number">8</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/3nMFwZXwY1s1M5s8vYAHqd4wGs4iSxXE4LRoUMMYqEgF">SOL / USDT 0.01%</a><code>3nMFwZXwY1s1M5s8vYAHqd4wGs4iSxXE4LRoUMMYqEgF</code></th>
+  <td>raydium-clmm</td>
+  <td class="number">$1.000857</td>
+  <td class="number">$505,339.21</td>
+  <td class="number">2030</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG">USDC / USDT</a><code>32D4zRxNc1EssbJieVHfPhZM3rH6CzfUPrWUuWxD9prG</code></th>
+  <td>meteora</td>
+  <td class="number">$0.998583</td>
+  <td class="number">$373,353.86</td>
+  <td class="number">15</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/FwewVm8u6tFPGewAyHmWAqad9hmF7mvqxK4mJ7iNqqGC">USDT / SOL</a><code>FwewVm8u6tFPGewAyHmWAqad9hmF7mvqxK4mJ7iNqqGC</code></th>
+  <td>orca</td>
+  <td class="number">$1.000268</td>
+  <td class="number">$293,886.96</td>
+  <td class="number">691</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/6QMHKtrN8f6aqDphoFFcbYWAm7m2KwXyfFFRDUiA9bum">XAUt0 / USDT</a><code>6QMHKtrN8f6aqDphoFFcbYWAm7m2KwXyfFFRDUiA9bum</code></th>
+  <td>meteora</td>
+  <td class="number">$0.999094</td>
+  <td class="number">$158,139.60</td>
+  <td class="number">240</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/2ZpMe2JCc9hsNDJgV2oGUyVhCuociD3TNEdBcjF8KMbz">XAUt0 / USDT</a><code>2ZpMe2JCc9hsNDJgV2oGUyVhCuociD3TNEdBcjF8KMbz</code></th>
+  <td>meteora-dlmm-pro</td>
+  <td class="number">$0.998356</td>
+  <td class="number">$157,319.38</td>
+  <td class="number">61</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/HULPH39ikTov5n4AKVCbrPTG1rStXCcsdvu7Q1QpuayK">SOL / USDT</a><code>HULPH39ikTov5n4AKVCbrPTG1rStXCcsdvu7Q1QpuayK</code></th>
+  <td>meteora</td>
+  <td class="number">$1.001283</td>
+  <td class="number">$90,223.74</td>
+  <td class="number">153</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr><tr>
+  <th scope="row"><a href="https://www.geckoterminal.com/solana/pools/5kfEHdRZJ8tJn4E6MH5CATVD7s7zVN292rxs7AnPzgyp">SOL / USDT</a><code>5kfEHdRZJ8tJn4E6MH5CATVD7s7zVN292rxs7AnPzgyp</code></th>
+  <td>meteora-dlmm-pro</td>
+  <td class="number">$1.001658</td>
+  <td class="number">$89,946.02</td>
+  <td class="number">347</td>
+  <td class="number"><span class="missing">Unavailable</span></td>
+  <td><span class="reason">Below reserve minimum</span></td>
+</tr></tbody>
+  </table>
+</div>
+  </section>
+</main>
+<footer><a href="https://api.geckoterminal.com/api/v2/networks/solana/tokens/Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB/pools">Provider endpoint</a><details><summary>Captured response SHA-256</summary><code>840f7f1a2fdec2be57b255888212ebe7b2951fedfb7282e0bca43af5bcb144e7</code></details></footer>
+</body>
+</html>

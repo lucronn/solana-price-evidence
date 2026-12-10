@@ -1,6 +1,6 @@
 # Solana Price Evidence
 
-Generate a shareable report that shows where a Solana token's displayed USD price comes from. Compare the prices reported by qualifying DEX pools and inspect the liquidity, activity, and selection decision for every returned pool.
+Generate a shareable report that compares CoinGecko's market price for a token with a sample of Solana DEX pool prices. Inspect the liquidity, activity, and selection decision behind the Solana reference.
 
 ## Run it
 
@@ -14,7 +14,7 @@ python3 price_evidence.py "$mint" --provider pro \
   --snapshot-out captures/usdt.json
 ```
 
-Open the HTML in any browser. Set `--provider demo` for a CoinGecko Demo key or `--provider public` to try the same analysis with GeckoTerminal without credentials. The report names its actual provider. Without an explicit provider, the CLI chooses Pro if configured, then Demo, then the public provider.
+Open the HTML in any browser. Set `--provider demo` for a CoinGecko Demo key. Use `--provider public` to read pools from GeckoTerminal and request the market benchmark through CoinGecko's public endpoint without credentials. Its anonymous limit can defer the benchmark. Add `--require-benchmark` when a report needs a fresh market price. Without an explicit provider, the CLI chooses Pro if configured, then Demo, then the public provider.
 
 Re-render a point-in-time capture with the same defaults or try different inclusion thresholds offline.
 
@@ -25,7 +25,9 @@ python3 price_evidence.py "$mint" --snapshot-in captures/usdt.json \
 
 ## How CoinGecko API is used
 
-CoinGecko's top-pools endpoint supplies pool addresses, token sides, provider-reported USD prices and reserves, DEX identifiers, and the buys and sells in the last hour. The report audits the first page returned by the provider, which covers up to 20 pools ranked by liquidity and 24-hour volume. The output carries the query URL, retrieval time, selection thresholds, and SHA-256 of the canonicalized API response. Point-in-time captures contain the response and can regenerate a report without requesting fresh data.
+CoinGecko's contract market endpoint supplies the market price and its update time for the exact Solana mint. The report shows the Solana reference's difference from that price in basis points. It suppresses the comparison when the market price was over 15 minutes old at collection, its update time was over one minute ahead of collection, or venue coverage was insufficient.
+
+With a CoinGecko key, its top-pools endpoint supplies the Solana sample as well. The public mode obtains the same pool fields from GeckoTerminal. The report audits the first page returned by the pool provider, which covers up to 20 pools ranked by liquidity and 24-hour volume. The JSON report carries source URLs and SHA-256 digests of the canonicalized API responses. Point-in-time captures regenerate the same report offline.
 
 ## How Solana is used
 
@@ -37,10 +39,19 @@ The report is keyed by Solana mint address and checks each returned pool's token
 2. For each qualifying DEX identifier, keep the pool with the highest reported reserves. Pool addresses break exact reserve ties for reproducibility.
 3. With at least three qualifying DEX identifiers, compute an equally weighted median and report the range from the lowest to highest selected prices in basis points relative to that median. With thinner coverage, show the pool evidence and leave the reference and range unset.
 
-These thresholds define the sample. DEX identifiers can share an operator, and all reported values come from one data provider. Reserves are the provider-reported pool value, while activity is the number of swaps. The report compares reported prices at retrieval time. It does not estimate execution price, fees, or slippage.
+These thresholds define the pool sample. DEX identifiers can share an operator. CoinGecko's market price may incorporate sources also present in the pool sample. The comparison measures the difference between two reported price summaries at retrieval time. Execution prices also depend on available liquidity, fees, and slippage.
 
 ## Data sources
 
 - [CoinGecko API](https://www.coingecko.com/en/api/)
+- [CoinGecko contract market documentation](https://docs.coingecko.com/reference/coins-contract-address)
 - [CoinGecko top pools documentation](https://docs.coingecko.com/reference/top-pools-contract-address)
 - [GeckoTerminal](https://www.geckoterminal.com/)
+
+## Sample report
+
+The December 10 capture compared a seven-venue USDT sample with the CoinGecko market benchmark. Replaying the same capture with a $15 million reserve threshold left one qualifying venue.
+
+![USDT pool median compared with the CoinGecko market benchmark](docs/usdt-benchmark.png)
+
+![The same USDT capture with insufficient qualifying venues](docs/usdt-sparse.png)

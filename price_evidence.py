@@ -7,7 +7,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from statistics import median
@@ -23,6 +23,12 @@ ENDPOINTS = {
     "demo": ("CoinGecko API", "https://api.coingecko.com/api/v3/onchain"),
     "public": ("GeckoTerminal", "https://api.geckoterminal.com/api/v2"),
 }
+COIN_ENDPOINTS = {
+    "pro": "https://pro-api.coingecko.com/api/v3",
+    "demo": "https://api.coingecko.com/api/v3",
+    "public": "https://api.coingecko.com/api/v3",
+}
+MAX_BENCHMARK_AGE = timedelta(minutes=15)
 
 
 def source_url(provider, token):
@@ -30,8 +36,11 @@ def source_url(provider, token):
     return f"{base}/networks/solana/tokens/{token}/pools?page=1&include=base_token%2Cquote_token"
 
 
-def capture_pools(provider, token):
-    url = source_url(provider, token)
+def coin_url(provider, token):
+    return f"{COIN_ENDPOINTS[provider]}/coins/solana/contract/{token}"
+
+
+def request_json(url, provider):
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "SolanaPriceEvidence/1.0"})
     if provider != "public":
         key_name = f"COINGECKO_{provider.upper()}_API_KEY"
@@ -39,18 +48,40 @@ def capture_pools(provider, token):
         if not key:
             raise ValueError(f"Set {key_name} before using --provider {provider}.")
         request.add_unredirected_header(f"x-cg-{provider}-api-key", key)
+    with urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def capture_pools(provider, token):
     try:
-        with urlopen(request, timeout=20) as response:
-            data = json.load(response)
+        data = request_json(source_url(provider, token), provider)
     except HTTPError as error:
         raise ValueError(f"Pool data request returned HTTP {error.code}. Check access or retry later.") from None
     except (URLError, TimeoutError):
         raise ValueError("Could not reach the pool data provider.") from None
+
+    coin = None
+    benchmark_error = None
+    try:
+        coin = request_json(coin_url(provider, token), provider)
+    except HTTPError as error:
+        if error.code == 404:
+            benchmark_error = "CoinGecko has no market listing for this mint."
+        elif error.code == 429:
+            retry_after = error.headers.get("Retry-After", "")
+            retry = f" Retry after {retry_after} seconds." if retry_after.isdecimal() else ""
+            benchmark_error = "CoinGecko rate limited the market lookup." + retry
+        else:
+            benchmark_error = f"CoinGecko market lookup returned HTTP {error.code}."
+    except (URLError, TimeoutError, ValueError):
+        benchmark_error = "Could not read the CoinGecko market lookup."
     return {
         "token": token,
         "provider": provider,
         "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "response": data,
+        "coin_response": coin,
+        "benchmark_error": benchmark_error,
     }
 
 
@@ -105,6 +136,42 @@ def pool_status(price, reserve, swaps, venue, min_reserve, min_swaps):
 
 def decimal_text(value):
     return format(value, "f") if value is not None else None
+
+
+def response_digest(data):
+    canonical = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def market_benchmark(capture, reference):
+    coin = capture.get("coin_response")
+    if not isinstance(coin, dict):
+        return None
+    platforms = coin.get("platforms") or {}
+    if platforms.get("solana") != capture["token"]:
+        return None
+    market = coin.get("market_data") or {}
+    price = decimal_field((market.get("current_price") or {}).get("usd"))
+    updated = market.get("last_updated") or coin.get("last_updated")
+    asset_id = coin.get("id")
+    if not price or not isinstance(updated, str) or not isinstance(asset_id, str) or not asset_id:
+        return None
+    try:
+        when = datetime.fromisoformat(updated.replace("Z", "+00:00"))
+        age = datetime.fromisoformat(capture["fetched_at"]) - when
+    except (ValueError, TypeError):
+        return None
+    stale = not -timedelta(minutes=1) <= age <= MAX_BENCHMARK_AGE
+    difference = None if stale or reference is None else (reference / price - 1) * 10_000
+    return {
+        "asset_id": asset_id,
+        "price_usd": decimal_text(price),
+        "updated_at": updated,
+        "source_url": coin_url(capture["provider"], capture["token"]),
+        "difference_bps": decimal_text(difference),
+        "stale": stale,
+        "response_sha256": response_digest(coin),
+    }
 
 
 def summarize(capture, min_reserve, min_swaps, min_venues):
@@ -170,7 +237,6 @@ def summarize(capture, min_reserve, min_swaps, min_venues):
             if isinstance(row[field], Decimal):
                 row[field] = decimal_text(row[field])
 
-    canonical = json.dumps(response, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return {
         "token": token,
         "asset_name": asset.get("name"),
@@ -178,7 +244,8 @@ def summarize(capture, min_reserve, min_swaps, min_venues):
         "fetched_at": capture["fetched_at"],
         "source": ENDPOINTS[provider][0],
         "source_url": source_url(provider, token),
-        "response_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+        "response_sha256": response_digest(response),
+        "benchmark": market_benchmark(capture, reference),
         "parameters": {
             "min_reserve_usd": decimal_text(min_reserve),
             "min_swaps_1h": min_swaps,
@@ -204,6 +271,7 @@ def main():
     parser.add_argument("--min-venues", type=int, default=3, help="Minimum qualified DEX labels for a reference (default 3)")
     parser.add_argument("--snapshot-in", type=Path, help="Reproduce a saved pool capture without network access")
     parser.add_argument("--snapshot-out", type=Path, help="Save the API response for reproduction")
+    parser.add_argument("--require-benchmark", action="store_true", help="Require a fresh CoinGecko market benchmark")
     parser.add_argument("--output", type=Path, default=Path("index.html"), help="Standalone HTML report path")
     parser.add_argument("--json-out", type=Path, help="Also write a machine-readable report")
     args = parser.parse_args()
@@ -227,6 +295,11 @@ def main():
         else:
             capture = capture_pools(provider, args.token)
         report = summarize(capture, reserve, args.min_swaps, args.min_venues)
+        benchmark = report["benchmark"]
+        if args.require_benchmark and (benchmark is None or benchmark["stale"]):
+            raise ValueError(capture.get("benchmark_error") or "No fresh CoinGecko benchmark for this mint.")
+        if not args.snapshot_in and capture["benchmark_error"]:
+            print(capture["benchmark_error"], file=sys.stderr)
         html = render_report(report)
         if args.snapshot_out:
             args.snapshot_out.write_text(json.dumps(capture, indent=2) + "\n", encoding="utf-8")
