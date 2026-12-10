@@ -268,6 +268,7 @@ tbody tr + tr { border-block-start: 1px solid var(--line); }
 tbody th { font-weight: 620; min-width: 10rem; }
 tbody code { color: var(--muted); display: block; margin-top: .2rem; font-size: .72rem; }
 th.number, td.number { text-align: right; }
+td.number { white-space: nowrap; }
 .selected { color: #005f58; font-weight: 650; }
 .reason, .missing { color: var(--muted); }
 .empty-table { padding: 1.25rem; }
@@ -384,7 +385,11 @@ def render_report(report: dict) -> str:
 <main>
   <header class="header">
     <div><h1>{heading}</h1>{subtitle}</div>
-    <dl><dt>Solana token mint</dt><dd><code>{mint}</code></dd><dt>Collected</dt><dd>{time}</dd></dl>
+    <dl>
+      <dt>Solana token mint</dt><dd><code>{mint}</code></dd>
+      <dt>Collected</dt><dd>{time}</dd>
+      <dt>Source</dt><dd>{source_label} {attribution}</dd>
+    </dl>
   </header>
   <section class="quote" aria-label="Price summary">
     <div>{reference}</div>
@@ -412,7 +417,7 @@ def render_report(report: dict) -> str:
     {table}
   </section>
 </main>
-<footer><span>{source_label} {attribution}</span>{source_link}{response_digest}</footer>
+<footer>{source_link}{response_digest}</footer>
 </body>
 </html>
 """
