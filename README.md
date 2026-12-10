@@ -52,6 +52,8 @@ These thresholds define the pool sample. DEX identifiers can share an operator. 
 
 The December 10 capture compared a seven-venue USDT sample with the CoinGecko market benchmark. Replaying the same capture with a $15 million reserve threshold left one qualifying venue.
 
+A smaller token produced a different result under the defaults. At 07:28 UTC on December 10, CoinGecko quoted SAMO at $0.00021657. Of 20 sampled pools, 17 fell below $25,000 in reserves. The other three each recorded fewer than five swaps in the preceding hour. The largest held about $78,959 and recorded zero swaps. A researcher can cite the timestamped CoinGecko price, but this sample yielded too little activity to calculate a separate Solana reference. [SAMO pool report](docs/samo.html)
+
 ![USDT pool median compared with the CoinGecko market benchmark](docs/usdt-benchmark.png)
 
 ![The same USDT capture with insufficient qualifying venues](docs/usdt-sparse.png)

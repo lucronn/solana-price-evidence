@@ -18,7 +18,7 @@ The report takes a Solana mint address and matches it against both sides of retu
 
 ## Before submitting
 
-- Publish the project and serve `docs/index.html` as the live demo. It links to the strict replay at `docs/strict.html`. Both reports and the two README screenshots carry their source attribution.
+- Publish the project and serve `docs/index.html` as the live demo. It links to the strict USDT replay and a SAMO report using the default thresholds. All three reports carry source attribution.
 - Supply a public GitHub URL, a live report or demo URL, and a public or unlisted URL for the narrated video built from the sample reports. The local video is at `reports/long-tail-demo.mp4`.
 - Submit under the entrant's Superteam profile with the entrant's X handle.
 
