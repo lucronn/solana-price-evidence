@@ -19,8 +19,22 @@ The report takes a Solana mint address and matches it against both sides of retu
 ## Before submitting
 
 - Publish the project and serve `docs/index.html` as the live demo. It links to the strict USDT replay and a SAMO report using the default thresholds. All three reports carry source attribution.
-- Supply a public GitHub URL, a live report or demo URL, and a public or unlisted URL for the narrated video built from the sample reports. The local video is at `reports/long-tail-demo.mp4`.
+- Supply a public GitHub URL, a live report or demo URL, and a public video URL for the narrated video built from the sample reports. The local video is at `docs/long-tail-demo.mp4`.
 - Submit under the entrant's Superteam profile with the entrant's X handle.
+
+## YouTube upload metadata
+
+**Title:** Solana Price Evidence | CoinGecko Long-Tail Analytics Demo
+
+**Description:**
+
+Solana Price Evidence compares CoinGecko's contract-market benchmark with the eligible Solana DEX pools behind a local reference price. The report exposes liquidity, recent activity, DEX selection, source URLs, timestamps, and the cases where a sparse market should not produce a reference.
+
+Live demo: https://lucronn.github.io/solana-price-evidence/
+
+Source code: https://github.com/lucronn/solana-price-evidence
+
+Built for the CoinGecko Long-Tail Analytics track with Solana mint-address and pool evidence.
 
 ## Demo script
 

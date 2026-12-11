@@ -2,6 +2,12 @@
 
 Generate a shareable report that compares CoinGecko's market price for a token with a sample of Solana DEX pool prices. Inspect the liquidity, activity, and selection decision behind the Solana reference.
 
+## Long Tail Analytics hackathon
+
+Built on December 10, 2026 for CoinGecko's Long Tail Analytics track, this project adds a standalone, auditable Solana price-evidence report. Given a Solana mint, it records the CoinGecko contract-market benchmark alongside the eligible onchain pool sample, names the data source for every value, and withholds a local reference when liquidity or recent activity is too thin to support one. The hosted demo includes both a seven-venue USDT example and a sparse-market SAMO example.
+
+Live demo: https://lucronn.github.io/solana-price-evidence/
+
 ## Run it
 
 Use Python 3.10 or later. The CLI has no third-party dependencies. Set `COINGECKO_PRO_API_KEY` for an Analyst or other paid-plan key, or `COINGECKO_DEMO_API_KEY` for a Demo key. Keep credentials in your shell environment. The program sends a key in an HTTPS request header and keeps it out of the report and captures.
