@@ -109,6 +109,9 @@ code { font: .78rem/1.5 var(--mono); overflow-wrap: anywhere; }
 .criteria h2 { font-size: 1.28rem; }
 .criteria ul { margin: .65rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.3rem; list-style: none; font-size: .88rem; }
 .evidence { margin: clamp(2.3rem, 6vw, 4.25rem) 0 2rem; }
+.report-nav { margin-block-end: 1.1rem; }
+.vault-comparison p { margin-block: .7rem; max-width: 74ch; }
+.vault-comparison table { min-width: 28rem; font-variant-numeric: tabular-nums; }
 .scroll-note { color: var(--muted); font-size: .86rem; margin: .5rem 0; }
 .table-scroll { overflow: auto; margin-top: .85rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--paper); }
 table { width: 100%; min-width: 47rem; border-collapse: collapse; font-size: .875rem; }
@@ -164,6 +167,7 @@ footer code { display: block; margin-block-start: .3rem; }
       <dt>Source</dt><dd>Data provided by <a href="https://www.geckoterminal.com/">GeckoTerminal</a></dd>
     </dl>
   </header>
+  <p class="report-nav"><a href="#vault-comparison">See the December 13 Solana vault comparison</a></p>
   <section class="quote" aria-label="Price summary">
     <div><p class="price-absent">Insufficient venues for a reference price</p><p>Found 0 distinct qualifying venues. The report requires 3.</p></div>
     <dl class="stats">
@@ -370,6 +374,33 @@ footer code { display: block; margin-block-start: .3rem; }
 </tr></tbody>
   </table>
 </div>
+  </section>
+  <section class="evidence vault-comparison" aria-labelledby="vault-comparison">
+    <h2 id="vault-comparison">December 13 SAMO vault comparison</h2>
+    <p>On <time datetime="2026-12-13T15:19:58Z">December 13, 2026 at 15:19:58 UTC</time>, GeckoTerminal reported $31,893.33 in reserves for the Orca Whirlpool. At finalized Solana slot 481055774, its vaults held 0.00000011 SAMO and 0.000114 USDC. Orca reported about 0.000114 USDC in total value and zero active liquidity.</p>
+    <div class="table-scroll" role="region" aria-label="Vault comparison table" tabindex="0">
+      <table aria-labelledby="vault-comparison">
+        <thead>
+          <tr>
+            <th scope="col">Same SAMO and USDC mints</th>
+            <th scope="col" class="number"><a href="https://www.geckoterminal.com/solana/pools/Epvp7qMYAF21VVjacdB3VfKn6nnXQSF4rGYu8sD6Bkow">Classic Orca</a></th>
+            <th scope="col" class="number"><a href="https://www.geckoterminal.com/solana/pools/DpN1dwfsCMPhsrTBpUv9xoU3UjLxR4JPxj6KhjgzaL5A">Orca Whirlpool</a></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Reported reserves on GeckoTerminal</th><td class="number">$75,290.97</td><td class="number">$31,893.33</td></tr>
+          <tr><th scope="row">24-hour swaps on GeckoTerminal</th><td class="number">157</td><td class="number">0</td></tr>
+          <tr><th scope="row">Reported SAMO price ÷ CoinGecko’s</th><td class="number">1.002×</td><td class="number">75.91×</td></tr>
+          <tr><th scope="row">SAMO in vault</th><td class="number">188,912,652.566585639</td><td class="number">0.000000110</td></tr>
+          <tr><th scope="row">USDC in vault</th><td class="number">37,599.565745</td><td class="number">0.000114</td></tr>
+          <tr><th scope="row">Value of vault balances</th><td class="number">$75,089.28</td><td class="number">$0.000114</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The last row values both pools at CoinGecko’s December 13 SAMO price of $0.00019845 and $1 per USDC. The classic Orca pool provides a check on matching the mints and decoding the token units. Execution depends on each pool’s pricing curve and available liquidity.</p>
+    <p>The Whirlpool’s price was 69.56× CoinGecko’s in the December 10 sample above. The 75.91× figure uses the December 13 benchmark. The latest successful transaction returned for both vaults, dated December 10, 2024, recorded the same post-transaction balances as the December 13, 2026 snapshot. The intervening balances and the cause of the reserve discrepancy remain unknown.</p>
+    <p><a href="samo-vault-review.zip" download>Download the captured data and offline verifier</a>. Unzip and run <code>zsh verify.zsh</code> to check the saved responses and recompute the balances.</p>
+    <p>Sources · <a href="https://www.coingecko.com/en/coins/samoyedcoin">CoinGecko</a> · <a href="https://api.orca.so/v2/solana/pools/DpN1dwfsCMPhsrTBpUv9xoU3UjLxR4JPxj6KhjgzaL5A">Orca pool record</a> · <a href="https://explorer.solana.com/block/481055774">Solana slot</a> · <a href="https://explorer.solana.com/address/4pUCkFQf1VeadHdD7WwhoecPAyzCkrqzSseyHsUWB7Xq">SAMO vault</a> · <a href="https://explorer.solana.com/address/6fRdc121zYCk74bbh6d6WyVroAJPPt1a9JxFWKpC6mWb">USDC vault</a> · <a href="https://explorer.solana.com/tx/4v3wCU1yBeWLZetst9ceSyg1HBM8BVEkwTYCLiHkFgbAG6ZgL6dxXghdwJAh6xTRvf45UVu5DAcsx4Hvs3fq9A26">2024 transaction</a></p>
   </section>
 </main>
 <footer><a href="https://api.geckoterminal.com/api/v2/networks/solana/tokens/7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU/pools">Provider endpoint</a><details><summary>Captured response SHA-256</summary><code>a16e706131b58c95e77092cac955ac5eb88c7cbaa345454cd3e6ce7aa7d2c533</code></details></footer>
